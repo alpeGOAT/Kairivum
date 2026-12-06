@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication
 from kairivum.application.controller import ApplicationController
 from kairivum.application.statistics import StatisticsService
 from kairivum.domain.clock import Clock, SystemClock
-from kairivum.domain.models import TerminalEvent
+from kairivum.domain.models import SessionOutcome, TerminalEvent
 from kairivum.infrastructure.audio import AudioPlayer, QtAudioPlayer
 from kairivum.infrastructure.database import StorageError
 from kairivum.infrastructure.notifications import DesktopNotifier, NotificationService
@@ -153,6 +153,9 @@ def create_runtime(
     )
 
     def _persist_terminal_event(event: TerminalEvent) -> None:
+        # Confirmed owner rule: only naturally completed sessions are saved to history.
+        if event.outcome is not SessionOutcome.COMPLETED:
+            return
         try:
             resolved_repository.save_terminal_event(event)
             main_window.refresh_data()
@@ -230,9 +233,22 @@ def _run_smoke_test() -> int:
         assert not runtime.main_window.windowIcon().isNull()
         assert runtime.audio_player.sound_path is not None
 
-        # Verify countdown + SQLite persistence round-trip
-        runtime.controller.start(1, task_name="Smoke")
-        runtime.controller.stop()
+        # Verify SQLite persistence round-trip for a naturally completed session
+        from datetime import datetime, timezone
+
+        now_utc = datetime.now(timezone.utc)
+        repo.save_terminal_event(
+            TerminalEvent(
+                session_id="smoke-session",
+                outcome=SessionOutcome.COMPLETED,
+                configured_duration_seconds=60,
+                active_elapsed_ns=60_000_000_000,
+                remaining_ns=0,
+                task_name="Smoke",
+                started_at_utc=now_utc,
+                ended_at_utc=now_utc,
+            )
+        )
         assert len(repo.list_sessions()) == 1
 
         if runtime.tray.is_available:

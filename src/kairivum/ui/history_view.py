@@ -89,10 +89,10 @@ class HistoryView(QWidget):
         for record in self._records:
             local_end = record.ended_at_utc.astimezone()
             date_str = local_end.strftime("%Y-%m-%d %H:%M")
-            label = record.task_name if record.task_name else "Untitled"
+            raw_label = record.task_name if record.task_name else "Untitled"
+            label = raw_label if len(raw_label) <= 20 else f"{raw_label[:19]}…"
             active_str = format_remaining(record.active_duration_ms // 1000)
-            outcome_str = record.outcome.value.capitalize()
-            item = QListWidgetItem(f"{date_str}  |  {label}  |  {active_str}  |  {outcome_str}")
+            item = QListWidgetItem(f"{date_str}   {label:<20}   {active_str:>8}")
             item.setData(Qt.ItemDataRole.UserRole, record.session_id)
             self.list_widget.addItem(item)
 
@@ -139,13 +139,8 @@ class HistoryView(QWidget):
     def _default_confirm_clear(self, count: int) -> bool:
         reply = QMessageBox.question(
             self,
-            "Clear All Work History",
-            (
-                f"Delete all {count} locally stored session(s) from Kairivum's SQLite database?\n\n"
-                "This removes them from Kairivum's history and statistics. "
-                "It does not perform forensic secure erasure of disk blocks, SQLite journals, "
-                "or operating-system backups."
-            ),
+            "Clear All History",
+            "Delete all previous sessions?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )

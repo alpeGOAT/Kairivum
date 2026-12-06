@@ -47,32 +47,31 @@ QLabel#statusLabel {
 
 QLabel#statusLabel[error="true"] {
     color: #FFFFFF;
-    border-left: 2px solid #FFFFFF;
-    padding-left: 8px;
+    font-weight: 600;
 }
 
 QLineEdit {
     background-color: #000000;
     color: #FFFFFF;
-    border: 1px solid #666666;
-    border-radius: 2px;
-    padding: 8px 10px;
-    min-height: 22px;
+    border: 1px solid #555555;
+    border-radius: 8px;
+    padding: 8px 12px;
+    min-height: 24px;
     selection-background-color: #FFFFFF;
     selection-color: #000000;
 }
 
 QLineEdit:focus {
     border: 2px solid #FFFFFF;
-    padding: 7px 9px;
+    padding: 7px 11px;
 }
 
 QPushButton {
     background-color: #000000;
     color: #FFFFFF;
     border: 1px solid #FFFFFF;
-    border-radius: 2px;
-    padding: 8px 14px;
+    border-radius: 8px;
+    padding: 8px 16px;
     min-height: 24px;
     min-width: 72px;
     font-weight: 500;
@@ -89,12 +88,58 @@ QPushButton:pressed {
 
 QPushButton:focus {
     border: 2px solid #FFFFFF;
-    padding: 7px 13px;
+    padding: 7px 15px;
 }
 
 QPushButton:disabled {
     border-color: #444444;
     color: #666666;
+}
+
+QPushButton#primaryControlButton {
+    background-color: #FFFFFF;
+    color: #000000;
+    border: 1px solid #FFFFFF;
+    border-radius: 8px;
+    padding: 8px 28px;
+    min-height: 28px;
+    max-height: 44px;
+    min-width: 148px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+QPushButton#primaryControlButton:hover {
+    background-color: #E6E6E6;
+}
+
+QPushButton#primaryControlButton[running="true"] {
+    background-color: #000000;
+    color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    padding: 7px 27px;
+}
+
+QPushButton#primaryControlButton[running="true"]:hover {
+    background-color: #1A1A1A;
+}
+
+QPushButton#secondaryControlButton {
+    background-color: #000000;
+    color: #CCCCCC;
+    border: 1px solid #666666;
+    border-radius: 8px;
+    padding: 8px 16px;
+    min-height: 28px;
+    max-height: 44px;
+    min-width: 88px;
+    font-size: 13px;
+}
+
+QPushButton#secondaryControlButton:hover {
+    color: #FFFFFF;
+    border-color: #FFFFFF;
 }
 
 QWidget#floatingWidget {
@@ -141,22 +186,30 @@ QMenu::item:disabled {
 
 QTabWidget::pane {
     border: none;
-    border-top: 1px solid #333333;
     background-color: #000000;
+}
+
+QTabWidget::tab-bar {
+    alignment: center;
 }
 
 QTabBar::tab {
     background-color: #000000;
     color: #999999;
     border: 1px solid #333333;
-    border-bottom: none;
-    padding: 6px 14px;
-    margin-right: 4px;
+    border-radius: 8px;
+    padding: 7px 18px;
+    margin: 0px 4px;
+}
+
+QTabBar::tab:hover {
+    color: #FFFFFF;
+    border-color: #666666;
 }
 
 QTabBar::tab:selected {
     color: #FFFFFF;
-    border-color: #FFFFFF;
+    border: 1px solid #FFFFFF;
 }
 
 QTabBar::tab:focus {
@@ -167,12 +220,16 @@ QListWidget#historyList {
     background-color: #000000;
     color: #FFFFFF;
     border: 1px solid #444444;
-    padding: 4px;
+    border-radius: 8px;
+    padding: 6px;
+    font-family: "Consolas", monospace;
+    font-size: 13px;
 }
 
 QListWidget#historyList::item {
-    padding: 6px 8px;
-    border-bottom: 1px solid #222222;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border-bottom: 1px solid #1F1F1F;
 }
 
 QListWidget#historyList::item:selected {
@@ -183,7 +240,7 @@ QListWidget#historyList::item:selected {
 QFrame#statCard {
     background-color: #000000;
     border: 1px solid #444444;
-    border-radius: 2px;
+    border-radius: 8px;
 }
 
 QLabel#statTitleLabel {

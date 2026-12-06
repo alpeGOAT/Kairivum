@@ -42,10 +42,8 @@ class _PeriodRow(QFrame):
 
     def update_stats(self, stats: PeriodStats) -> None:
         self.total_label.setText(stats.formatted_total)
-        noun = "session" if stats.session_count == 1 else "sessions"
-        self.detail_label.setText(
-            f"{stats.session_count} {noun} ({stats.completed_count} completed, {stats.stopped_count} stopped)"
-        )
+        noun = "completed session" if stats.session_count == 1 else "completed sessions"
+        self.detail_label.setText(f"{stats.session_count} {noun}")
 
 
 class StatisticsView(QWidget):

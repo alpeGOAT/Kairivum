@@ -123,17 +123,14 @@ class SystemTrayManager:
 
         menu.addSeparator()
 
-        self.pause_action = menu.addAction("Pause")
+        self.pause_action = menu.addAction("Stop")
         self.pause_action.triggered.connect(self._controller.pause)
 
-        self.resume_action = menu.addAction("Resume")
+        self.resume_action = menu.addAction("Start")
         self.resume_action.triggered.connect(self._controller.resume)
 
         self.reset_action = menu.addAction("Reset")
         self.reset_action.triggered.connect(self._controller.reset)
-
-        self.stop_action = menu.addAction("Stop")
-        self.stop_action.triggered.connect(self._controller.stop)
 
         menu.addSeparator()
 

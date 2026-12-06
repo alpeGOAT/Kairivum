@@ -63,7 +63,7 @@ def test_main_window_and_floating_widget_share_countdown_and_drag_persists(
         # Start countdown from main window
         runtime.main_window.duration_input.setText("01:00")
         runtime.main_window.task_input.setText("Review")
-        runtime.main_window.start_button.click()
+        runtime.main_window.primary_button.click()
 
         # Show floating widget — both views display identical remaining time
         runtime.toggle_floating_widget()

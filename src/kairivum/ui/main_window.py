@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QResizeEvent
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPushButton,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -56,9 +57,24 @@ class MainWindow(QMainWindow):
         central = QWidget(self)
         self.setCentralWidget(central)
 
-        outer = QVBoxLayout(central)
-        outer.setContentsMargins(24, 20, 24, 20)
-        outer.setSpacing(12)
+        # Centered responsive column so maximized windows stay balanced and focused
+        shell = QHBoxLayout(central)
+        shell.setContentsMargins(24, 20, 24, 20)
+        shell.setSpacing(0)
+        shell.addStretch(1)
+
+        content_container = QWidget(central)
+        content_container.setMinimumWidth(432)
+        content_container.setMaximumWidth(640)
+        content_container.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        shell.addWidget(content_container, stretch=10)
+        shell.addStretch(1)
+
+        outer = QVBoxLayout(content_container)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(16)
 
         # Approved Concept 01 (Ascent) horizontal lockup with text fallback if missing
         lockup_path = find_optional_asset(
@@ -67,7 +83,7 @@ class MainWindow(QMainWindow):
         self.brand_svg_widget: QSvgWidget | None = None
         self.wordmark_label: QLabel | None = None
         if lockup_path is not None:
-            brand_widget = QSvgWidget(str(lockup_path), central)
+            brand_widget = QSvgWidget(str(lockup_path), content_container)
             brand_widget.setObjectName("brandLockup")
             brand_widget.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
             brand_widget.setFixedSize(210, 72)
@@ -75,21 +91,22 @@ class MainWindow(QMainWindow):
             self.brand_svg_widget = brand_widget
             outer.addWidget(brand_widget, alignment=Qt.AlignmentFlag.AlignCenter)
         else:
-            wordmark = QLabel("KAIRIVUM", central)
+            wordmark = QLabel("KAIRIVUM", content_container)
             wordmark.setObjectName("wordmarkLabel")
             wordmark.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.wordmark_label = wordmark
             outer.addWidget(wordmark)
 
-        self.tabs = QTabWidget(central)
+        self.tabs = QTabWidget(content_container)
         self.tabs.setAccessibleName("Kairivum sections")
         outer.addWidget(self.tabs, stretch=1)
 
         # --- Timer tab ---
         timer_tab = QWidget(self.tabs)
         root = QVBoxLayout(timer_tab)
-        root.setContentsMargins(4, 12, 4, 4)
+        root.setContentsMargins(0, 14, 0, 0)
         root.setSpacing(12)
+        root.addStretch(1)
 
         self.countdown_label = QLabel("00:00", timer_tab)
         self.countdown_label.setObjectName("countdownLabel")
@@ -120,34 +137,24 @@ class MainWindow(QMainWindow):
         self.task_input.returnPressed.connect(self._on_start_clicked)
         root.addWidget(self.task_input)
 
+        # Primary Start/Stop toggle + compact Reset visible only when paused
         controls_row = QHBoxLayout()
         controls_row.setSpacing(8)
+        controls_row.addStretch(1)
 
-        self.start_button = QPushButton("Start", timer_tab)
-        self.start_button.setAccessibleName("Start countdown")
-        self.start_button.clicked.connect(self._on_start_clicked)
-        controls_row.addWidget(self.start_button)
+        self.primary_button = QPushButton("Start", timer_tab)
+        self.primary_button.setObjectName("primaryControlButton")
+        self.primary_button.setAccessibleName("Start countdown")
+        self.primary_button.clicked.connect(self._on_primary_clicked)
+        controls_row.addWidget(self.primary_button)
 
-        self.pause_button = QPushButton("Pause", timer_tab)
-        self.pause_button.setAccessibleName("Pause countdown")
-        self.pause_button.clicked.connect(self._controller.pause)
-        controls_row.addWidget(self.pause_button)
-
-        self.resume_button = QPushButton("Resume", timer_tab)
-        self.resume_button.setAccessibleName("Resume countdown")
-        self.resume_button.clicked.connect(self._controller.resume)
-        controls_row.addWidget(self.resume_button)
-
-        self.reset_button = QPushButton("Reset", timer_tab)
+        self.reset_button = QPushButton("↺ Reset", timer_tab)
+        self.reset_button.setObjectName("secondaryControlButton")
         self.reset_button.setAccessibleName("Reset countdown")
         self.reset_button.clicked.connect(self._controller.reset)
         controls_row.addWidget(self.reset_button)
 
-        self.stop_button = QPushButton("Stop", timer_tab)
-        self.stop_button.setAccessibleName("Stop countdown")
-        self.stop_button.clicked.connect(self._controller.stop)
-        controls_row.addWidget(self.stop_button)
-
+        controls_row.addStretch(1)
         root.addLayout(controls_row)
 
         self.widget_toggle_button: QPushButton | None = None
@@ -169,6 +176,7 @@ class MainWindow(QMainWindow):
 
         self.status_label = QLabel("", timer_tab)
         self.status_label.setObjectName("statusLabel")
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label.setWordWrap(True)
         self.status_label.setAccessibleName("Timer status")
         root.addWidget(self.status_label)
@@ -177,17 +185,14 @@ class MainWindow(QMainWindow):
 
         # Deterministic keyboard tab order across Timer controls
         QWidget.setTabOrder(self.duration_input, self.task_input)
-        QWidget.setTabOrder(self.task_input, self.start_button)
-        QWidget.setTabOrder(self.start_button, self.pause_button)
-        QWidget.setTabOrder(self.pause_button, self.resume_button)
-        QWidget.setTabOrder(self.resume_button, self.reset_button)
-        QWidget.setTabOrder(self.reset_button, self.stop_button)
+        QWidget.setTabOrder(self.task_input, self.primary_button)
+        QWidget.setTabOrder(self.primary_button, self.reset_button)
         if self.widget_toggle_button is not None:
-            QWidget.setTabOrder(self.stop_button, self.widget_toggle_button)
+            QWidget.setTabOrder(self.reset_button, self.widget_toggle_button)
             if self.quit_button is not None:
                 QWidget.setTabOrder(self.widget_toggle_button, self.quit_button)
         elif self.quit_button is not None:
-            QWidget.setTabOrder(self.stop_button, self.quit_button)
+            QWidget.setTabOrder(self.reset_button, self.quit_button)
 
         self.tabs.addTab(timer_tab, "Timer")
 
@@ -210,12 +215,48 @@ class MainWindow(QMainWindow):
 
         self._controller.subscribe(self.apply_snapshot)
         self.apply_snapshot(self._controller.snapshot)
+        self._update_responsive_scale()
+
+    def _update_responsive_scale(self) -> None:
+        """Scale countdown typography and brand header smoothly with window size."""
+        scale = min(self.width() / 560.0, self.height() / 540.0)
+        clamped = max(1.0, min(1.75, scale))
+
+        available_width = max(360, self.width() - 48)
+        max_px_for_width = int(available_width / 8.2)
+        countdown_px = max(48, min(int(round(64 * clamped)), max_px_for_width))
+        self.countdown_label.setStyleSheet(
+            f'font-family: "Consolas", "Segoe UI", monospace; '
+            f"font-size: {countdown_px}px; font-weight: 600; color: #FFFFFF; padding: 16px 8px;"
+        )
+
+        if self.brand_svg_widget is not None:
+            logo_scale = max(1.0, min(1.35, scale))
+            self.brand_svg_widget.setFixedSize(
+                int(round(210 * logo_scale)),
+                int(round(72 * logo_scale)),
+            )
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._update_responsive_scale()
 
     def _on_start_clicked(self) -> None:
+        if self._controller.snapshot.state in (TimerState.RUNNING, TimerState.PAUSED):
+            return
         self._controller.start_from_text(
             self.duration_input.text(),
             task_name=self.task_input.text(),
         )
+
+    def _on_primary_clicked(self) -> None:
+        state = self._controller.snapshot.state
+        if state is TimerState.RUNNING:
+            self._controller.pause()
+        elif state is TimerState.PAUSED:
+            self._controller.resume()
+        else:
+            self._on_start_clicked()
 
     def _on_history_mutated(self) -> None:
         if self.statistics_view is not None:
@@ -243,11 +284,22 @@ class MainWindow(QMainWindow):
         self.duration_input.setEnabled(not is_active)
         self.task_input.setEnabled(not is_active)
 
-        self.start_button.setEnabled(not is_active)
-        self.pause_button.setEnabled(is_running)
-        self.resume_button.setEnabled(is_paused)
-        self.reset_button.setEnabled(snapshot.state is not TimerState.IDLE)
-        self.stop_button.setEnabled(is_active)
+        if is_running:
+            self.primary_button.setText("Stop")
+            self.primary_button.setAccessibleName("Stop countdown without resetting")
+        else:
+            self.primary_button.setText("Start")
+            self.primary_button.setAccessibleName(
+                "Resume countdown" if is_paused else "Start countdown"
+            )
+
+        self.primary_button.setProperty("running", is_running)
+        self.primary_button.style().unpolish(self.primary_button)
+        self.primary_button.style().polish(self.primary_button)
+
+        # Reset appears only when paused (zero distraction while running)
+        self.reset_button.setVisible(is_paused)
+        self.reset_button.setEnabled(is_paused)
 
     def set_hide_to_tray_on_close(self, enabled: bool) -> None:
         self._hide_to_tray_on_close = enabled

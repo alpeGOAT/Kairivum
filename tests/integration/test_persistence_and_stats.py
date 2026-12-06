@@ -188,10 +188,15 @@ def test_pause_exclusion_deletion_no_resurrection_and_ui_sync(
         fake_clock.advance_seconds(15)
         runtime.controller.reset()
 
-        # Stop after 25s -> persists 25s stopped session
+        # Partial stop -> must NOT persist (confirmed rule: completed sessions only)
         runtime.controller.start(120, task_name="Partial")
         fake_clock.advance_seconds(25)
         runtime.controller.stop()
+
+        # Second completed session -> persists 30s
+        runtime.controller.start(30, task_name="Quick Sprint")
+        fake_clock.advance_seconds(30)
+        runtime.controller.tick()
 
         assert runtime.main_window.history_view is not None
         assert runtime.main_window.statistics_view is not None
@@ -199,8 +204,8 @@ def test_pause_exclusion_deletion_no_resurrection_and_ui_sync(
         records = repo.list_sessions()
         assert len(records) == 2
         assert runtime.main_window.history_view.list_widget.count() == 2
-        # Active durations: 60s + 25s = 85s (pauses excluded)
-        assert sum(r.active_duration_ms for r in records) == 85_000
+        # Active durations: 60s + 30s = 90s (pauses excluded, partial/cancelled excluded)
+        assert sum(r.active_duration_ms for r in records) == 90_000
 
         # Delete first selected entry via HistoryView -> updates both views & no resurrection
         runtime.main_window.history_view.list_widget.setCurrentRow(0)

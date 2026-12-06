@@ -7,7 +7,7 @@ from kairivum.domain.models import TimerState
 from kairivum.ui.main_window import MainWindow
 
 
-def test_main_window_controls_inputs_and_live_ticks(qapp, fake_clock) -> None:
+def test_main_window_start_stop_toggle_and_reset_on_pause(qapp, fake_clock) -> None:
     controller = ApplicationController(clock=fake_clock)
     window = MainWindow(controller=controller)
 
@@ -17,59 +17,57 @@ def test_main_window_controls_inputs_and_live_ticks(qapp, fake_clock) -> None:
         assert not window.windowIcon().isNull()
         assert window.countdown_label.text() == "00:00"
 
-        # Five controls exist
-        for button in (
-            window.start_button,
-            window.pause_button,
-            window.resume_button,
-            window.reset_button,
-            window.stop_button,
-        ):
-            assert button.text()
+        # Idle shows only Start; Reset is hidden
+        assert window.primary_button.text() == "Start"
+        assert window.reset_button.isHidden()
 
         # Invalid duration shows error without starting
         window.duration_input.setText("not-a-time")
-        window.start_button.click()
+        window.primary_button.click()
         assert controller.snapshot.state is TimerState.IDLE
         assert controller.snapshot.is_error is True
         assert window.status_label.property("error") is True
 
-        # Empty task name is allowed; inputs lock while active
+        # Starting switches primary to Stop; Reset stays hidden while running
         window.duration_input.setText("01:00:01")
         window.task_input.setText("")
-        window.start_button.click()
+        window.primary_button.click()
         assert controller.snapshot.state is TimerState.RUNNING
         assert window.countdown_label.text() == "01:00:01"
+        assert window.primary_button.text() == "Stop"
+        assert window.reset_button.isHidden()
         assert not window.duration_input.isEnabled()
         assert not window.task_input.isEnabled()
-        assert window.pause_button.isEnabled()
-        assert not window.start_button.isEnabled()
 
         # Tick down across the 1-hour boundary
         fake_clock.advance_seconds(2.0)
         controller.tick()
         assert window.countdown_label.text() == "59:59"
 
-        # Pause -> Resume -> Stop flow via UI controls
-        window.pause_button.click()
+        # Clicking Stop pauses without resetting; primary returns to Start and Reset appears
+        window.primary_button.click()
         assert controller.snapshot.state is TimerState.PAUSED
-        assert window.resume_button.isEnabled()
-        assert not window.duration_input.isEnabled()
+        assert window.countdown_label.text() == "59:59"
+        assert window.primary_button.text() == "Start"
+        assert not window.reset_button.isHidden()
 
-        window.resume_button.click()
+        # Clicking Start resumes from 59:59 and hides Reset again
+        fake_clock.advance_seconds(30.0)
+        window.primary_button.click()
         assert controller.snapshot.state is TimerState.RUNNING
+        assert window.countdown_label.text() == "59:59"
+        assert window.primary_button.text() == "Stop"
+        assert window.reset_button.isHidden()
 
-        fake_clock.advance_seconds(10.0)
-        window.stop_button.click()
-        assert controller.snapshot.state is TimerState.STOPPED
-        assert window.countdown_label.text() == "59:49"
-        assert window.duration_input.isEnabled()
-        assert window.task_input.isEnabled()
-        assert window.start_button.isEnabled()
-
-        # Reset returns to IDLE with configured duration
+        # Stop then Reset -> returns to IDLE with configured duration and hides Reset
+        window.primary_button.click()
+        assert not window.reset_button.isHidden()
         window.reset_button.click()
         assert controller.snapshot.state is TimerState.IDLE
         assert window.countdown_label.text() == "01:00:01"
+        assert window.primary_button.text() == "Start"
+        assert window.reset_button.isHidden()
+        assert window.duration_input.isEnabled()
+        assert window.task_input.isEnabled()
     finally:
         window.close()
