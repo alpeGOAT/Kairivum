@@ -100,6 +100,11 @@ class ApplicationController:
         result = self._engine.stop()
         self._handle_result(result, force_publish=True)
 
+    def finish_now(self) -> None:
+        """Skip to the end of an active countdown and complete it immediately."""
+        result = self._engine.finish_now()
+        self._handle_result(result, force_publish=True)
+
     def report_storage_error(self, message: str) -> None:
         """Surface a local persistence error to views without mutating timer state."""
         self._publish_error(message)

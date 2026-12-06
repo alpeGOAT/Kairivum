@@ -119,11 +119,12 @@ def test_notification_and_audio_failures_do_not_corrupt_timer_state(fake_clock) 
     assert controller.snapshot.formatted_remaining == "00:00"
 
 
-def test_synthesized_chime_wav_is_valid_pcm() -> None:
-    chime_path = find_optional_asset("sounds", "chime.wav")
-    assert chime_path is not None
-    with wave.open(str(chime_path), "rb") as wav:
-        assert wav.getnchannels() == 1
-        assert wav.getsampwidth() == 2
-        assert wav.getframerate() == 44100
-        assert wav.getnframes() > 0
+def test_synthesized_chime_and_tick_tock_wavs_are_valid_pcm() -> None:
+    for filename in ("chime.wav", "tick.wav", "tock.wav"):
+        sound_path = find_optional_asset("sounds", filename)
+        assert sound_path is not None
+        with wave.open(str(sound_path), "rb") as wav:
+            assert wav.getnchannels() == 1
+            assert wav.getsampwidth() == 2
+            assert wav.getframerate() == 44100
+            assert wav.getnframes() > 0

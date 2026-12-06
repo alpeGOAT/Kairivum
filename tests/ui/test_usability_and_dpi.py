@@ -19,6 +19,9 @@ class _SilentAudio:
     def play_completion_chime(self) -> bool:
         return True
 
+    def play_button_click(self, *, is_start: bool = True) -> bool:
+        return True
+
 
 class _SilentNotifier:
     def notify_completion(self, title: str, message: str) -> bool:
@@ -47,16 +50,20 @@ def test_keyboard_enter_starts_and_escape_hides_floating_widget(
             runtime.main_window.duration_input,
             runtime.main_window.task_input,
             runtime.main_window.primary_button,
-            runtime.main_window.reset_button,
             runtime.floating_widget,
             runtime.floating_widget.main_button,
             runtime.floating_widget.hide_button,
         ):
             assert widget.accessibleName()
 
-        # Pressing Enter in duration_input starts countdown
+        # Pressing Enter in duration_input previews duration WITHOUT starting the timer
         runtime.main_window.duration_input.setText("99:59:59")
         runtime.main_window.duration_input.returnPressed.emit()
+        assert runtime.controller.snapshot.state is TimerState.IDLE
+        assert runtime.main_window.countdown_label.text() == "99:59:59"
+
+        # Clicking Start manually starts the countdown
+        runtime.main_window.primary_button.click()
         assert runtime.controller.snapshot.state is TimerState.RUNNING
         assert runtime.main_window.countdown_label.text() == "99:59:59"
 

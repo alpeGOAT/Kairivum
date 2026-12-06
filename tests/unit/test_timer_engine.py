@@ -229,3 +229,31 @@ def test_max_duration_boundary_99_59_59_enforced(fake_clock) -> None:
     assert controller.start(359_999) is True
     assert controller.snapshot.state is TimerState.RUNNING
     assert controller.snapshot.formatted_remaining == "99:59:59"
+
+
+def test_finish_now_completes_immediately_with_actual_elapsed_time(fake_clock) -> None:
+    controller = ApplicationController(clock=fake_clock, id_factory=_make_id_generator())
+    events: list[TerminalEvent] = []
+    controller.subscribe_terminal_events(events.append)
+
+    # No-op when IDLE
+    controller.finish_now()
+    assert controller.snapshot.state is TimerState.IDLE
+    assert events == []
+
+    controller.start(300, task_name="Sprint")
+    fake_clock.advance_seconds(90)
+    controller.pause()
+    fake_clock.advance_seconds(600)  # paused time must not be counted
+    controller.finish_now()
+
+    assert controller.snapshot.state is TimerState.COMPLETED
+    assert controller.snapshot.formatted_remaining == "00:00"
+    assert len(events) == 1
+    assert events[0].outcome is SessionOutcome.COMPLETED
+    assert events[0].active_elapsed_ns == 90 * NS_PER_SECOND
+    assert events[0].remaining_ns == 0
+
+    # Repeated finish_now must not duplicate terminal event
+    controller.finish_now()
+    assert len(events) == 1

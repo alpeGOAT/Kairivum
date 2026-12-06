@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QResizeEvent
+from PySide6.QtGui import QIcon, QMouseEvent, QResizeEvent
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -21,11 +21,46 @@ from PySide6.QtWidgets import (
 
 from kairivum.application.controller import ApplicationController
 from kairivum.application.statistics import StatisticsService
+from kairivum.domain.formatting import format_remaining, parse_duration_text
 from kairivum.domain.models import TimerSnapshot, TimerState
 from kairivum.infrastructure.resources import find_optional_asset
 from kairivum.infrastructure.session_repository import SessionRepository
 from kairivum.ui.history_view import HistoryView
 from kairivum.ui.statistics_view import StatisticsView
+
+
+class _ClickableBrandSvg(QSvgWidget):
+    """Clickable header brand SVG that triggers timer reset."""
+
+    def __init__(self, path: str, on_click: Callable[[], None], parent: QWidget | None = None) -> None:
+        super().__init__(path, parent)
+        self._on_click = on_click
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Click to reset timer")
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
+class _ClickableWordmark(QLabel):
+    """Fallback clickable text wordmark when SVG asset is missing."""
+
+    def __init__(self, text: str, on_click: Callable[[], None], parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self._on_click = on_click
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Click to reset timer")
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -39,11 +74,13 @@ class MainWindow(QMainWindow):
         statistics: StatisticsService | None = None,
         on_toggle_widget: Callable[[], None] | None = None,
         on_quit: Callable[[], None] | None = None,
+        on_button_sound: Callable[..., object] | None = None,
         hide_to_tray_on_close: bool = False,
         confirm_clear_history: Callable[[int], bool] | None = None,
     ) -> None:
         super().__init__()
         self._controller = controller
+        self._on_button_sound = on_button_sound
         self._hide_to_tray_on_close = hide_to_tray_on_close
         self._allow_close = False
 
@@ -83,17 +120,22 @@ class MainWindow(QMainWindow):
         self.brand_svg_widget: QSvgWidget | None = None
         self.wordmark_label: QLabel | None = None
         if lockup_path is not None:
-            brand_widget = QSvgWidget(str(lockup_path), content_container)
+            brand_widget = _ClickableBrandSvg(
+                str(lockup_path), self._controller.reset, content_container
+            )
             brand_widget.setObjectName("brandLockup")
             brand_widget.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
             brand_widget.setFixedSize(210, 72)
-            brand_widget.setAccessibleName("Kairivum")
+            brand_widget.setAccessibleName("Kairivum — click to reset timer")
             self.brand_svg_widget = brand_widget
             outer.addWidget(brand_widget, alignment=Qt.AlignmentFlag.AlignCenter)
         else:
-            wordmark = QLabel("KAIRIVUM", content_container)
+            wordmark = _ClickableWordmark(
+                "KAIRIVUM", self._controller.reset, content_container
+            )
             wordmark.setObjectName("wordmarkLabel")
             wordmark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            wordmark.setAccessibleName("Kairivum — click to reset timer")
             self.wordmark_label = wordmark
             outer.addWidget(wordmark)
 
@@ -122,7 +164,7 @@ class MainWindow(QMainWindow):
         self.duration_input.setPlaceholderText("e.g. 25:00, 1:30:00, or 25")
         self.duration_input.setText("25:00")
         self.duration_input.setAccessibleName("Countdown duration")
-        self.duration_input.returnPressed.connect(self._on_start_clicked)
+        self.duration_input.returnPressed.connect(self._on_duration_committed)
         root.addWidget(self.duration_input)
 
         task_label = QLabel("Task name (optional)", timer_tab)
@@ -133,10 +175,10 @@ class MainWindow(QMainWindow):
         self.task_input.setObjectName("taskInput")
         self.task_input.setPlaceholderText("Optional session label")
         self.task_input.setAccessibleName("Optional task name")
-        self.task_input.returnPressed.connect(self._on_start_clicked)
+        self.task_input.returnPressed.connect(lambda: self.primary_button.setFocus())
         root.addWidget(self.task_input)
 
-        # Primary Start/Stop toggle + compact Reset visible only when paused
+        # Primary Start/Stop toggle + compact fast-forward button while active
         controls_row = QHBoxLayout()
         controls_row.setSpacing(8)
         controls_row.addStretch(1)
@@ -147,11 +189,12 @@ class MainWindow(QMainWindow):
         self.primary_button.clicked.connect(self._on_primary_clicked)
         controls_row.addWidget(self.primary_button)
 
-        self.reset_button = QPushButton("↺ Reset", timer_tab)
-        self.reset_button.setObjectName("secondaryControlButton")
-        self.reset_button.setAccessibleName("Reset countdown")
-        self.reset_button.clicked.connect(self._controller.reset)
-        controls_row.addWidget(self.reset_button)
+        self.finish_button = QPushButton("▸▸", timer_tab)
+        self.finish_button.setObjectName("iconControlButton")
+        self.finish_button.setToolTip("Skip to end and complete session")
+        self.finish_button.setAccessibleName("Skip to end of countdown")
+        self.finish_button.clicked.connect(self._controller.finish_now)
+        controls_row.addWidget(self.finish_button)
 
         controls_row.addStretch(1)
         root.addLayout(controls_row)
@@ -185,13 +228,12 @@ class MainWindow(QMainWindow):
         # Deterministic keyboard tab order across Timer controls
         QWidget.setTabOrder(self.duration_input, self.task_input)
         QWidget.setTabOrder(self.task_input, self.primary_button)
-        QWidget.setTabOrder(self.primary_button, self.reset_button)
         if self.widget_toggle_button is not None:
-            QWidget.setTabOrder(self.reset_button, self.widget_toggle_button)
+            QWidget.setTabOrder(self.primary_button, self.widget_toggle_button)
             if self.quit_button is not None:
                 QWidget.setTabOrder(self.widget_toggle_button, self.quit_button)
         elif self.quit_button is not None:
-            QWidget.setTabOrder(self.reset_button, self.quit_button)
+            QWidget.setTabOrder(self.primary_button, self.quit_button)
 
         self.tabs.addTab(timer_tab, "Timer")
 
@@ -240,6 +282,26 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self._update_responsive_scale()
 
+    def _on_duration_committed(self) -> None:
+        """Validate and preview typed duration on Enter without starting the timer."""
+        if self._controller.snapshot.state in (TimerState.RUNNING, TimerState.PAUSED):
+            return
+        try:
+            seconds = parse_duration_text(self.duration_input.text())
+        except ValueError as exc:
+            self.status_label.setText(str(exc))
+            self.status_label.setProperty("error", True)
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
+            return
+
+        self.countdown_label.setText(format_remaining(seconds))
+        self.status_label.setText("Ready.")
+        self.status_label.setProperty("error", False)
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+        self.primary_button.setFocus()
+
     def _on_start_clicked(self) -> None:
         if self._controller.snapshot.state in (TimerState.RUNNING, TimerState.PAUSED):
             return
@@ -248,14 +310,27 @@ class MainWindow(QMainWindow):
             task_name=self.task_input.text(),
         )
 
+    def _play_button_sound(self, *, is_start: bool) -> None:
+        if self._on_button_sound is not None:
+            try:
+                self._on_button_sound(is_start=is_start)
+            except Exception:
+                pass
+
     def _on_primary_clicked(self) -> None:
         state = self._controller.snapshot.state
         if state is TimerState.RUNNING:
             self._controller.pause()
+            self._play_button_sound(is_start=False)
         elif state is TimerState.PAUSED:
             self._controller.resume()
+            self._play_button_sound(is_start=True)
         else:
-            self._on_start_clicked()
+            if self._controller.start_from_text(
+                self.duration_input.text(),
+                task_name=self.task_input.text(),
+            ):
+                self._play_button_sound(is_start=True)
 
     def _on_history_mutated(self) -> None:
         if self.statistics_view is not None:
@@ -296,9 +371,8 @@ class MainWindow(QMainWindow):
         self.primary_button.style().unpolish(self.primary_button)
         self.primary_button.style().polish(self.primary_button)
 
-        # Reset appears only when paused (zero distraction while running)
-        self.reset_button.setVisible(is_paused)
-        self.reset_button.setEnabled(is_paused)
+        self.finish_button.setVisible(is_active)
+        self.finish_button.setEnabled(is_active)
 
     def set_hide_to_tray_on_close(self, enabled: bool) -> None:
         self._hide_to_tray_on_close = enabled

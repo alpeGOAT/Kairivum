@@ -15,9 +15,14 @@ from kairivum.ui.tray import build_tray_icon
 class SilentAudio:
     def __init__(self) -> None:
         self.play_count = 0
+        self.click_count = 0
 
     def play_completion_chime(self) -> bool:
         self.play_count += 1
+        return True
+
+    def play_button_click(self, *, is_start: bool = True) -> bool:
+        self.click_count += 1
         return True
 
 

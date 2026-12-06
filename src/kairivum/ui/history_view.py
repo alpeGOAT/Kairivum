@@ -6,11 +6,11 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QDialog,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -137,14 +137,36 @@ class HistoryView(QWidget):
         self._on_data_changed()
 
     def _default_confirm_clear(self, count: int) -> bool:
-        reply = QMessageBox.question(
-            self,
-            "Clear All History",
-            "Delete all previous sessions?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        return reply == QMessageBox.StandardButton.Yes
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Clear All History")
+        dialog.setModal(True)
+        dialog.setMinimumWidth(300)
+
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 22, 24, 20)
+        layout.setSpacing(18)
+
+        label = QLabel("Delete all previous sessions", dialog)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(label)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch(1)
+
+        yes_button = QPushButton("Yes", dialog)
+        yes_button.clicked.connect(dialog.accept)
+        buttons.addWidget(yes_button)
+
+        cancel_button = QPushButton("Cancel", dialog)
+        cancel_button.setDefault(True)
+        cancel_button.clicked.connect(dialog.reject)
+        buttons.addWidget(cancel_button)
+
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def _set_error(self, message: str) -> None:
         self.error_label.setText(message)

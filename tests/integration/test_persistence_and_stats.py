@@ -19,6 +19,9 @@ class _SilentAudio:
     def play_completion_chime(self) -> bool:
         return True
 
+    def play_button_click(self, *, is_start: bool = True) -> bool:
+        return True
+
 
 class _SilentNotifier:
     def notify_completion(self, title: str, message: str) -> bool:

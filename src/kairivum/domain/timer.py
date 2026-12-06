@@ -117,6 +117,28 @@ class TimerEngine:
 
         return EngineResult(snapshot=self._build_snapshot(now_ns), terminal_event=terminal)
 
+    def finish_now(self) -> EngineResult:
+        """Skip to the end of an active countdown, completing it immediately.
+
+        Records actual active elapsed time (excluding pauses) rather than
+        fabricating unworked duration, and emits the one-shot COMPLETED event.
+        """
+        now_ns = self._clock.monotonic_ns()
+        terminal = self._settle_running(now_ns)
+
+        if self._state in (TimerState.RUNNING, TimerState.PAUSED) and self._config is not None:
+            elapsed_ns = self._current_elapsed_ns(now_ns)
+            self._elapsed_before_anchor_ns = elapsed_ns
+            self._anchor_ns = None
+            self._state = TimerState.COMPLETED
+            terminal = self._emit_terminal_once(
+                outcome=SessionOutcome.COMPLETED,
+                active_elapsed_ns=elapsed_ns,
+                remaining_ns=0,
+            )
+
+        return EngineResult(snapshot=self._build_snapshot(now_ns), terminal_event=terminal)
+
     def stop(self) -> EngineResult:
         """Stop an active countdown, finalizing partial active time once.
 
@@ -216,7 +238,10 @@ class TimerEngine:
     def _build_snapshot(self, now_ns: int) -> TimerSnapshot:
         if self._config is not None:
             elapsed_ns = self._current_elapsed_ns(now_ns)
-            remaining_ns = max(0, self._config.configured_duration_ns - elapsed_ns)
+            if self._state is TimerState.COMPLETED:
+                remaining_ns = 0
+            else:
+                remaining_ns = max(0, self._config.configured_duration_ns - elapsed_ns)
             configured_seconds = self._config.configured_duration_seconds
             task_name = self._config.task_name
             session_id: str | None = self._config.session_id

@@ -141,6 +141,7 @@ def create_runtime(
         statistics=resolved_statistics,
         on_toggle_widget=_toggle_widget,
         on_quit=_quit,
+        on_button_sound=resolved_audio.play_button_click,
         hide_to_tray_on_close=tray.is_available,
         confirm_clear_history=confirm_clear_history,
     )

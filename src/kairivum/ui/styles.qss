@@ -142,6 +142,31 @@ QPushButton#secondaryControlButton:hover {
     border-color: #FFFFFF;
 }
 
+QPushButton#iconControlButton {
+    background-color: #000000;
+    color: #CCCCCC;
+    border: 1px solid #666666;
+    border-radius: 8px;
+    padding: 0px;
+    min-width: 44px;
+    max-width: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QPushButton#iconControlButton:hover {
+    color: #FFFFFF;
+    border-color: #FFFFFF;
+    background-color: #1A1A1A;
+}
+
+QPushButton#iconControlButton:pressed {
+    background-color: #FFFFFF;
+    color: #000000;
+}
+
 QWidget#floatingWidget {
     background-color: transparent;
     border: none;
@@ -198,7 +223,8 @@ QTabBar::tab {
     color: #999999;
     border: 1px solid #333333;
     border-radius: 8px;
-    padding: 7px 18px;
+    padding: 7px 0px;
+    width: 108px;
     margin: 0px 4px;
 }
 
