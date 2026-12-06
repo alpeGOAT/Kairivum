@@ -104,9 +104,8 @@ class MainWindow(QMainWindow):
         # --- Timer tab ---
         timer_tab = QWidget(self.tabs)
         root = QVBoxLayout(timer_tab)
-        root.setContentsMargins(0, 14, 0, 0)
+        root.setContentsMargins(0, 18, 0, 0)
         root.setSpacing(12)
-        root.addStretch(1)
 
         self.countdown_label = QLabel("00:00", timer_tab)
         self.countdown_label.setObjectName("countdownLabel")

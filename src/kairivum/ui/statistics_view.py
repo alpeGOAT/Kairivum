@@ -58,7 +58,7 @@ class StatisticsView(QWidget):
         self._statistics = statistics
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 8, 0, 0)
+        root.setContentsMargins(0, 18, 0, 0)
         root.setSpacing(10)
 
         self.daily_row = _PeriodRow("Today", self)
