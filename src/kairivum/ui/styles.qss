@@ -1,0 +1,200 @@
+/* Kairivum shared stylesheet — monochrome baseline.
+ * Confirmed base: black (#000000) background, white (#FFFFFF) foreground.
+ * Confirmed typography: installed Windows system fonts (Segoe UI + Consolas).
+ */
+
+QWidget {
+    background-color: #000000;
+    color: #FFFFFF;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 14px;
+}
+
+QMainWindow {
+    background-color: #000000;
+}
+
+QLabel#wordmarkLabel {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    color: #FFFFFF;
+}
+
+QLabel#prototypeNoticeLabel {
+    font-size: 11px;
+    color: #B3B3B3;
+}
+
+QLabel#countdownLabel {
+    font-family: "Consolas", "Segoe UI", monospace;
+    font-size: 64px;
+    font-weight: 600;
+    color: #FFFFFF;
+    padding: 16px 8px;
+}
+
+QLabel#fieldLabel {
+    font-size: 12px;
+    color: #CCCCCC;
+}
+
+QLabel#statusLabel {
+    font-size: 12px;
+    color: #CCCCCC;
+    padding: 4px 0px;
+}
+
+QLabel#statusLabel[error="true"] {
+    color: #FFFFFF;
+    border-left: 2px solid #FFFFFF;
+    padding-left: 8px;
+}
+
+QLineEdit {
+    background-color: #000000;
+    color: #FFFFFF;
+    border: 1px solid #666666;
+    border-radius: 2px;
+    padding: 8px 10px;
+    min-height: 22px;
+    selection-background-color: #FFFFFF;
+    selection-color: #000000;
+}
+
+QLineEdit:focus {
+    border: 2px solid #FFFFFF;
+    padding: 7px 9px;
+}
+
+QPushButton {
+    background-color: #000000;
+    color: #FFFFFF;
+    border: 1px solid #FFFFFF;
+    border-radius: 2px;
+    padding: 8px 14px;
+    min-height: 24px;
+    min-width: 72px;
+    font-weight: 500;
+}
+
+QPushButton:hover {
+    background-color: #1A1A1A;
+}
+
+QPushButton:pressed {
+    background-color: #FFFFFF;
+    color: #000000;
+}
+
+QPushButton:focus {
+    border: 2px solid #FFFFFF;
+    padding: 7px 13px;
+}
+
+QPushButton:disabled {
+    border-color: #444444;
+    color: #666666;
+}
+
+QWidget#floatingWidget {
+    background-color: transparent;
+    border: none;
+}
+
+QLabel#floatingCountdownLabel {
+    background-color: transparent;
+    font-family: "Consolas", "Segoe UI", monospace;
+    font-size: 28px;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+QLabel#floatingMetaLabel {
+    background-color: transparent;
+    font-size: 11px;
+    color: #CCCCCC;
+}
+
+QPushButton#floatingActionButton {
+    font-size: 12px;
+    border-radius: 6px;
+    padding: 4px 8px;
+    min-height: 18px;
+    min-width: 56px;
+}
+
+QMenu {
+    background-color: #000000;
+    color: #FFFFFF;
+    border: 1px solid #FFFFFF;
+}
+
+QMenu::item:selected {
+    background-color: #FFFFFF;
+    color: #000000;
+}
+
+QMenu::item:disabled {
+    color: #666666;
+}
+
+QTabWidget::pane {
+    border: none;
+    border-top: 1px solid #333333;
+    background-color: #000000;
+}
+
+QTabBar::tab {
+    background-color: #000000;
+    color: #999999;
+    border: 1px solid #333333;
+    border-bottom: none;
+    padding: 6px 14px;
+    margin-right: 4px;
+}
+
+QTabBar::tab:selected {
+    color: #FFFFFF;
+    border-color: #FFFFFF;
+}
+
+QTabBar::tab:focus {
+    border: 2px solid #FFFFFF;
+}
+
+QListWidget#historyList {
+    background-color: #000000;
+    color: #FFFFFF;
+    border: 1px solid #444444;
+    padding: 4px;
+}
+
+QListWidget#historyList::item {
+    padding: 6px 8px;
+    border-bottom: 1px solid #222222;
+}
+
+QListWidget#historyList::item:selected {
+    background-color: #FFFFFF;
+    color: #000000;
+}
+
+QFrame#statCard {
+    background-color: #000000;
+    border: 1px solid #444444;
+    border-radius: 2px;
+}
+
+QLabel#statTitleLabel {
+    font-size: 14px;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+QLabel#statValueLabel {
+    font-family: "Consolas", "Segoe UI", monospace;
+    font-size: 22px;
+    font-weight: 600;
+    color: #FFFFFF;
+}
