@@ -1,10 +1,49 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller specification for Kairivum (Windows onedir bundle)."""
 
+import re
 from pathlib import Path
+
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
+)
 
 ROOT = Path(SPECPATH).resolve().parent
 SRC = ROOT / "src" / "kairivum"
+
+# Windows file properties (Details tab, Task Manager, SmartScreen), versioned
+# from ``kairivum.__version__`` so the executable never drifts from the code.
+VERSION = re.search(
+    r'^__version__ = "([^"]+)"', (SRC / "__init__.py").read_text(encoding="utf-8"), re.M
+).group(1)
+_numeric = [int(part) for part in re.findall(r"\d+", VERSION.split(".dev")[0])][:4]
+VERSION_TUPLE = tuple(_numeric + [0] * (4 - len(_numeric)))
+
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=VERSION_TUPLE, prodvers=VERSION_TUPLE),
+    kids=[
+        StringFileInfo([
+            StringTable("040904B0", [
+                StringStruct("CompanyName", "Kairivum"),
+                StringStruct("FileDescription", "Kairivum"),
+                StringStruct("FileVersion", VERSION),
+                StringStruct("InternalName", "Kairivum"),
+                StringStruct("LegalCopyright", "Copyright (c) 2026 Kairivum. MIT License."),
+                StringStruct("OriginalFilename", "Kairivum.exe"),
+                StringStruct("ProductName", "Kairivum"),
+                StringStruct("ProductVersion", VERSION),
+                StringStruct("Comments", "Minimalist Windows desktop countdown timer."),
+            ])
+        ]),
+        VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+    ],
+)
 
 datas = [
     (str(SRC / "ui" / "styles.qss"), "kairivum/ui"),
@@ -72,6 +111,7 @@ exe = EXE(
     console=False,
     disable_windowed_traceback=False,
     icon=str(SRC / "assets" / "branding" / "kairivum.ico"),
+    version=version_info,
 )
 
 coll = COLLECT(
