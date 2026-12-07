@@ -281,3 +281,25 @@ QLabel#statValueLabel {
     font-weight: 600;
     color: #FFFFFF;
 }
+
+/* Interactive feather-field backdrop (ui/background_fx.py).
+ * Timer-tab containers and labels are transparent so the strokes show
+ * through; inputs, buttons, lists and cards keep their opaque black fill. */
+QWidget#fxBackground {
+    background-color: #000000;
+}
+
+QWidget#fxTransparent,
+QTabWidget#mainTabs,
+QTabWidget#mainTabs > QStackedWidget,
+QTabWidget#mainTabs > QTabBar {
+    background-color: transparent;
+}
+
+QTabWidget#mainTabs::pane {
+    background-color: transparent;
+}
+
+QLabel {
+    background-color: transparent;
+}

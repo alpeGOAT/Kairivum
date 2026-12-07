@@ -25,6 +25,7 @@ from kairivum.domain.formatting import format_remaining, parse_duration_text
 from kairivum.domain.models import TimerSnapshot, TimerState
 from kairivum.infrastructure.resources import find_optional_asset
 from kairivum.infrastructure.session_repository import SessionRepository
+from kairivum.ui.background_fx import InteractiveBackground
 from kairivum.ui.history_view import HistoryView
 from kairivum.ui.statistics_view import StatisticsView
 
@@ -91,7 +92,9 @@ class MainWindow(QMainWindow):
         if icon_path is not None:
             self.setWindowIcon(QIcon(str(icon_path)))
 
-        central = QWidget(self)
+        # Interactive feather-field backdrop; Timer-tab containers stay transparent over it
+        central = InteractiveBackground(self)
+        self.background_fx = central
         self.setCentralWidget(central)
 
         # Centered responsive column so maximized windows stay balanced and focused
@@ -101,6 +104,7 @@ class MainWindow(QMainWindow):
         shell.addStretch(1)
 
         content_container = QWidget(central)
+        content_container.setObjectName("fxTransparent")
         content_container.setMinimumWidth(432)
         content_container.setMaximumWidth(640)
         content_container.setSizePolicy(
@@ -140,11 +144,13 @@ class MainWindow(QMainWindow):
             outer.addWidget(wordmark)
 
         self.tabs = QTabWidget(content_container)
+        self.tabs.setObjectName("mainTabs")
         self.tabs.setAccessibleName("Kairivum sections")
         outer.addWidget(self.tabs, stretch=1)
 
         # --- Timer tab ---
         timer_tab = QWidget(self.tabs)
+        timer_tab.setObjectName("fxTransparent")
         root = QVBoxLayout(timer_tab)
         root.setContentsMargins(0, 18, 0, 0)
         root.setSpacing(12)
@@ -236,6 +242,9 @@ class MainWindow(QMainWindow):
             QWidget.setTabOrder(self.primary_button, self.quit_button)
 
         self.tabs.addTab(timer_tab, "Timer")
+        self.tabs.currentChanged.connect(
+            lambda index: self.background_fx.set_active(index == 0)
+        )
 
         # --- History & Statistics tabs ---
         self.history_view: HistoryView | None = None
@@ -354,6 +363,7 @@ class MainWindow(QMainWindow):
         is_running = snapshot.state is TimerState.RUNNING
         is_paused = snapshot.state is TimerState.PAUSED
         is_active = is_running or is_paused
+        self.background_fx.set_running(is_running)
 
         self.duration_input.setEnabled(not is_active)
         self.task_input.setEnabled(not is_active)
