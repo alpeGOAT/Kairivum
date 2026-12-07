@@ -1,6 +1,6 @@
 """Windows sleep/hibernate power-event policy boundary.
 
-Confirmed policy (see ``docs/decisions.md``):
+Policy:
 Automatically pause an active countdown when Windows enters sleep/hibernate
 (``WM_POWERBROADCAST`` / ``PBT_APMSUSPEND``) so suspended time is never counted
 as active focus time.

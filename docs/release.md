@@ -1,6 +1,6 @@
 # Windows Installation, Running, and Local Data Guide
 
-[Documentation index](../README.md)
+[Back to README](../README.md)
 
 ## Running the packaged Windows application
 

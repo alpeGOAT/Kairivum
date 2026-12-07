@@ -1,6 +1,6 @@
 """Deterministic local work-history statistics derived from stored sessions.
 
-Confirmed reporting rules (see ``docs/decisions.md``):
+Reporting rules:
 - Weeks start on Monday (ISO week).
 - Each finalized session's active duration is attributed to its local end date.
 - All totals are derived directly from ``SessionRepository`` (single source of truth).

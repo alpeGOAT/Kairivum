@@ -1,7 +1,6 @@
 """Deterministic, Qt-independent countdown timer engine.
 
-Implements the monotonic elapsed-time model and the provisional state-machine
-baseline defined in ``docs/timer.md``.
+Implements the monotonic elapsed-time model and the timer state machine.
 """
 
 from __future__ import annotations

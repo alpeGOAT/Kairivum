@@ -56,9 +56,9 @@ Everything stays on your computer:
 
 To remove it, use **Clear All History** in the History tab, or delete both folders after quitting. See [docs/release.md](docs/release.md) for details and known limitations.
 
-## Documentation
+## Credits
 
-Design and behavior specifications are in [docs/](docs/). The design decision log is in [docs/decisions.md](docs/decisions.md).
+The logo, icons and sounds were made for this project and are covered by the MIT license. The wordmark is outlined from the [Cinzel](https://fonts.google.com/specimen/Cinzel) typeface (SIL Open Font License). The app uses the fonts that come with Windows and does not bundle any fonts.
 
 ## License
 
