@@ -30,7 +30,8 @@ def test_pill_layout_and_idle_state(qapp, fake_clock, tmp_path) -> None:
         assert widget.size().width() == 360 and widget.size().height() == 96
         assert widget.countdown_label.text() == "00:00"
         assert widget.task_line.text() == "Idle"
-        assert widget.toggle_button.isHidden()
+        assert not widget.toggle_button.isHidden()
+        assert widget.toggle_button.accessibleName() == "Start countdown"
         for button in (widget.main_button, widget.hide_button):
             assert button.accessibleName()
             assert button.width() == 44 and button.height() == 44
@@ -99,5 +100,37 @@ def test_rgb_border_brightens_while_running_and_stops_when_hidden(
         assert RGB_ALPHA_RUNNING > RGB_ALPHA_IDLE
         widget.hide()
         assert not widget.is_wave_animating
+    finally:
+        widget.close()
+
+
+def test_play_button_starts_from_last_saved_duration_when_idle(
+    qapp, fake_clock, tmp_path
+) -> None:
+    controller = ApplicationController(clock=fake_clock)
+    sounds: list[bool] = []
+    widget = _widget(controller, tmp_path, sounds)
+    try:
+        widget._settings.save_last_duration("12:00")
+        widget.toggle_button.click()
+        assert controller.snapshot.state is TimerState.RUNNING
+        assert controller.snapshot.configured_seconds == 12 * 60
+        assert widget.toggle_button.accessibleName() == "Pause countdown"
+        assert sounds == [True]
+    finally:
+        widget.close()
+
+
+def test_play_button_delegates_start_to_owner(qapp, fake_clock, tmp_path) -> None:
+    controller = ApplicationController(clock=fake_clock)
+    settings = SettingsService(QSettings(str(tmp_path / "w.ini"), QSettings.Format.IniFormat))
+    calls: list[int] = []
+    widget = FloatingWidget(
+        controller, settings, lambda: None, on_start=lambda: calls.append(1)
+    )
+    try:
+        widget.toggle_button.click()
+        assert calls == [1]
+        assert controller.snapshot.state is TimerState.IDLE
     finally:
         widget.close()

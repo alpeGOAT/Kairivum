@@ -2,7 +2,7 @@
 
 Layout: a drag grip,
 the countdown in Georgia lining/tabular numerals above a task line with a
-status dot, a round white pause/resume button, and icon buttons to open the
+status dot, a round white start/pause/resume button, and icon buttons to open the
 main window or hide the widget. Kept monochrome per ``docs/decisions.md``;
 observes the single shared ``ApplicationController`` and never creates its
 own countdown.
@@ -261,6 +261,7 @@ class FloatingWidget(QWidget):
         on_return_to_main: Callable[[], None],
         on_visibility_changed: Callable[[bool], None] | None = None,
         on_button_sound: Callable[..., object] | None = None,
+        on_start: Callable[[], object] | None = None,
     ) -> None:
         super().__init__(
             None,
@@ -274,6 +275,7 @@ class FloatingWidget(QWidget):
         self._on_return_to_main = on_return_to_main
         self._on_visibility_changed = on_visibility_changed
         self._on_button_sound = on_button_sound
+        self._on_start = on_start
         self._running = False
         self._reduced_motion = system_prefers_reduced_motion()
         self._wave_t0 = time.monotonic()
@@ -374,12 +376,17 @@ class FloatingWidget(QWidget):
         line = snapshot.task_name or snapshot.state.value.capitalize()
         self.task_line.set_content(line, TEXT if running else GRIP)
 
-        self.toggle_button.setVisible(running or paused)
+        # Always visible: pause while running, resume while paused, and start a
+        # new session otherwise (idle / completed / stopped).
         self.toggle_button.setIcon(self._icon_pause if running else self._icon_play)
-        self.toggle_button.setToolTip("Pause" if running else "Resume")
-        self.toggle_button.setAccessibleName(
-            "Pause countdown" if running else "Resume countdown"
-        )
+        if running:
+            tooltip, name = "Pause", "Pause countdown"
+        elif paused:
+            tooltip, name = "Resume", "Resume countdown"
+        else:
+            tooltip, name = "Start", "Start countdown"
+        self.toggle_button.setToolTip(tooltip)
+        self.toggle_button.setAccessibleName(name)
 
     def _on_toggle_clicked(self) -> None:
         state = self._controller.snapshot.state
@@ -390,12 +397,26 @@ class FloatingWidget(QWidget):
             self._controller.resume()
             is_start = True
         else:
+            self._start_new_session()
             return
         if self._on_button_sound is not None:
             try:
                 self._on_button_sound(is_start=is_start)
             except Exception:
                 pass
+
+    def _start_new_session(self) -> None:
+        """Start through the owner (main window: its Duration/Task fields, saved
+        duration and click sound); without one, reuse the last saved duration."""
+        if self._on_start is not None:
+            self._on_start()
+            return
+        if self._controller.start_from_text(self._settings.load_last_duration()):
+            if self._on_button_sound is not None:
+                try:
+                    self._on_button_sound(is_start=True)
+                except Exception:
+                    pass
 
     def restore_position(self) -> None:
         """Restore saved position and clamp into currently available screen bounds."""

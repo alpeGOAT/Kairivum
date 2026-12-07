@@ -161,6 +161,7 @@ def create_runtime(
         on_return_to_main=_show_main,
         on_visibility_changed=_on_widget_visibility,
         on_button_sound=resolved_audio.play_button_click,
+        on_start=main_window.start_from_inputs,
     )
 
     def _persist_terminal_event(event: TerminalEvent) -> None:

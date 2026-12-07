@@ -83,3 +83,31 @@ def test_main_window_start_stop_toggle_and_logo_click_reset(qapp, fake_clock) ->
         assert window.finish_button.isHidden()
     finally:
         window.close()
+
+
+def test_quit_lives_in_header_and_start_from_inputs(qapp, fake_clock) -> None:
+    from kairivum.domain.models import TimerState
+
+    quits: list[int] = []
+    controller = ApplicationController(clock=fake_clock)
+    window = MainWindow(
+        controller=controller,
+        on_toggle_widget=lambda: None,
+        on_quit=lambda: quits.append(1),
+    )
+    try:
+        assert window.quit_button is not None
+        assert window.quit_button.objectName() == "headerIconButton"
+        assert window.quit_button.parent() is window.widget_toggle_button.parent()
+        assert not window.tabs.widget(0).isAncestorOf(window.quit_button)
+        window.quit_button.click()
+        assert quits == [1]
+
+        window.duration_input.setText("05:00")
+        window.task_input.setText("Okuma")
+        assert window.start_from_inputs() is True
+        assert controller.snapshot.state is TimerState.RUNNING
+        assert controller.snapshot.task_name == "Okuma"
+        assert window.start_from_inputs() is False  # already running
+    finally:
+        window.close()

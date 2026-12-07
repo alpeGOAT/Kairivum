@@ -134,29 +134,6 @@ QPushButton#primaryControlButton[running="true"]:hover {
     background-color: #1A1A1A;
 }
 
-QPushButton#secondaryControlButton {
-    background-color: #000000;
-    color: #AAAAAA;
-    border: 1px solid #444444;
-    border-radius: 8px;
-    padding: 7px 14px;
-    min-height: 24px;
-    max-height: 38px;
-    min-width: 88px;
-    font-size: 13px;
-}
-
-QPushButton#secondaryControlButton:hover {
-    color: #FFFFFF;
-    border-color: #FFFFFF;
-    background-color: #141414;
-}
-
-QPushButton#secondaryControlButton:pressed {
-    background-color: #FFFFFF;
-    color: #000000;
-}
-
 QPushButton#headerIconButton {
     background-color: transparent;
     border: none;

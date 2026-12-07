@@ -37,14 +37,20 @@ _ICON_PIP = (
     '<rect x="3" y="4" width="18" height="15" rx="2.5"/>'
     '<rect x="11.5" y="11" width="7.5" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>'
 )
+_ICON_POWER = '<path d="M12 3.5v8"/><path d="M6.7 6.7a7.5 7.5 0 1 0 10.6 0"/>'
 
 
 def _pip_icon(color: str, size: int = 18) -> QIcon:
-    """Render a crisp 1x/2x HiDPI monochrome picture-in-picture icon."""
+    """Picture-in-picture icon for the floating-widget toggle."""
+    return _header_icon(_ICON_PIP, color, size)
+
+
+def _header_icon(body: str, color: str, size: int = 18) -> QIcon:
+    """Render a crisp 1x/2x HiDPI monochrome 24x24 stroke icon."""
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
         f'stroke="{color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
-        f"{_ICON_PIP.replace('currentColor', color)}</svg>"
+        f"{body.replace('currentColor', color)}</svg>"
     )
     renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     icon = QIcon()
@@ -149,11 +155,30 @@ class MainWindow(QMainWindow):
         outer.setSpacing(16)
 
         # Approved Concept 01 (Ascent) horizontal lockup centered in header,
-        # with a minimal PiP icon on the right (balanced by a 36 px left spacer).
+        # flanked by a quiet Quit (power) icon on the left and the PiP toggle on
+        # the right. A missing icon is replaced by a 36 px spacer so the lockup
+        # stays centered.
         header_row = QHBoxLayout()
         header_row.setContentsMargins(0, 0, 0, 0)
         header_row.setSpacing(0)
-        if on_toggle_widget is not None:
+
+        self.quit_button: QPushButton | None = None
+        if on_quit is not None:
+            self.quit_button = QPushButton(content_container)
+            self.quit_button.setObjectName("headerIconButton")
+            self.quit_button.setIcon(_header_icon(_ICON_POWER, "#777777", 18))
+            self.quit_button.setIconSize(QSize(18, 18))
+            self.quit_button.setFixedSize(36, 36)
+            self.quit_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.quit_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.quit_button.setToolTip("Quit Kairivum")
+            self.quit_button.setAccessibleName("Quit Kairivum")
+            self.quit_button.clicked.connect(on_quit)
+            header_row.addWidget(
+                self.quit_button,
+                alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            )
+        elif on_toggle_widget is not None:
             header_row.addSpacing(36)
         header_row.addStretch(1)
 
@@ -202,6 +227,8 @@ class MainWindow(QMainWindow):
                 self.widget_toggle_button,
                 alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
             )
+        elif self.quit_button is not None:
+            header_row.addSpacing(36)
 
         outer.addLayout(header_row)
 
@@ -301,14 +328,6 @@ class MainWindow(QMainWindow):
 
         controls_row.addStretch(1)
         root.addLayout(controls_row)
-
-        self.quit_button: QPushButton | None = None
-        if on_quit is not None:
-            self.quit_button = QPushButton("Quit", timer_tab)
-            self.quit_button.setObjectName("secondaryControlButton")
-            self.quit_button.setAccessibleName("Quit Kairivum")
-            self.quit_button.clicked.connect(on_quit)
-            root.addWidget(self.quit_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.status_label = QLabel("", timer_tab)
         self.status_label.setObjectName("statusLabel")
@@ -430,14 +449,20 @@ class MainWindow(QMainWindow):
             self._controller.resume()
             self._play_button_sound(is_start=True)
         else:
-            text = self.duration_input.text()
-            if self._controller.start_from_text(
-                text,
-                task_name=self.task_input.text(),
-            ):
-                if self._settings is not None:
-                    self._settings.save_last_duration(text)
-                self._play_button_sound(is_start=True)
+            self.start_from_inputs()
+
+    def start_from_inputs(self) -> bool:
+        """Start a new countdown from the Duration/Task fields; also used by the
+        floating widget's play button. Returns ``True`` if the timer started."""
+        if self._controller.snapshot.state in (TimerState.RUNNING, TimerState.PAUSED):
+            return False
+        text = self.duration_input.text()
+        if not self._controller.start_from_text(text, task_name=self.task_input.text()):
+            return False
+        if self._settings is not None:
+            self._settings.save_last_duration(text)
+        self._play_button_sound(is_start=True)
+        return True
 
     def _on_history_mutated(self) -> None:
         if self.statistics_view is not None:
