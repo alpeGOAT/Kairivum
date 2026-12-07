@@ -1,11 +1,10 @@
 """Draggable, always-on-top floating timer pill.
 
-Layout: a drag grip,
-the countdown in Georgia lining/tabular numerals above a task line with a
-status dot, a round white start/pause/resume button, and icon buttons to open the
-main window or hide the widget. Kept monochrome apart from the RGB border;
-observes the single shared ``ApplicationController`` and never creates its
-own countdown.
+Layout: a drag grip, the countdown in Georgia lining/tabular numerals above a
+task line with a status dot, a round white start/pause/resume button, and icon
+buttons to open the main window or hide the widget. Kept monochrome apart from
+the RGB border; observes the single shared ``ApplicationController`` and never
+creates its own countdown.
 """
 
 from __future__ import annotations
