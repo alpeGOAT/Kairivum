@@ -61,9 +61,18 @@ QLineEdit {
     selection-color: #000000;
 }
 
+QLineEdit:hover {
+    border-color: #888888;
+}
+
 QLineEdit:focus {
     border: 2px solid #FFFFFF;
     padding: 7px 11px;
+}
+
+QLineEdit:disabled {
+    border-color: #333333;
+    color: #888888;
 }
 
 QPushButton {
@@ -127,12 +136,12 @@ QPushButton#primaryControlButton[running="true"]:hover {
 
 QPushButton#secondaryControlButton {
     background-color: #000000;
-    color: #CCCCCC;
-    border: 1px solid #666666;
+    color: #AAAAAA;
+    border: 1px solid #444444;
     border-radius: 8px;
-    padding: 8px 16px;
-    min-height: 28px;
-    max-height: 44px;
+    padding: 7px 14px;
+    min-height: 24px;
+    max-height: 38px;
     min-width: 88px;
     font-size: 13px;
 }
@@ -140,6 +149,37 @@ QPushButton#secondaryControlButton {
 QPushButton#secondaryControlButton:hover {
     color: #FFFFFF;
     border-color: #FFFFFF;
+    background-color: #141414;
+}
+
+QPushButton#secondaryControlButton:pressed {
+    background-color: #FFFFFF;
+    color: #000000;
+}
+
+QPushButton#headerIconButton {
+    background-color: transparent;
+    border: none;
+    border-radius: 18px;
+    padding: 0px;
+    outline: none;
+    min-width: 36px;
+    max-width: 36px;
+    min-height: 36px;
+    max-height: 36px;
+}
+
+QPushButton#headerIconButton:hover {
+    background-color: #1A1A1A;
+}
+
+QPushButton#headerIconButton:pressed {
+    background-color: #2A2A2A;
+}
+
+QPushButton#headerIconButton:focus {
+    border: none;
+    outline: none;
 }
 
 QPushButton#iconControlButton {
@@ -172,26 +212,52 @@ QWidget#floatingWidget {
     border: none;
 }
 
-QLabel#floatingCountdownLabel {
-    background-color: transparent;
-    font-family: "Consolas", "Segoe UI", monospace;
-    font-size: 28px;
-    font-weight: 600;
-    color: #FFFFFF;
+/* Floating widget pill. The countdown (Georgia, lining + tabular numerals)
+ * is painted in code so these global font rules cannot override it. */
+QPushButton#floatingPrimaryButton {
+    background-color: #F4F2EE;
+    border: none;
+    border-radius: 22px;
+    padding: 0px;
+    min-width: 44px;
+    max-width: 44px;
+    min-height: 44px;
+    max-height: 44px;
 }
 
-QLabel#floatingMetaLabel {
-    background-color: transparent;
-    font-size: 11px;
-    color: #CCCCCC;
+QPushButton#floatingPrimaryButton:hover {
+    background-color: #FFFFFF;
 }
 
-QPushButton#floatingActionButton {
-    font-size: 12px;
-    border-radius: 6px;
-    padding: 4px 8px;
-    min-height: 18px;
-    min-width: 56px;
+QPushButton#floatingPrimaryButton:pressed {
+    background-color: #CCCCCC;
+}
+
+QPushButton#floatingPrimaryButton:focus {
+    border: 2px solid #9A9A9A;
+}
+
+QPushButton#floatingIconButton {
+    background-color: transparent;
+    border: none;
+    border-radius: 22px;
+    padding: 0px;
+    min-width: 44px;
+    max-width: 44px;
+    min-height: 44px;
+    max-height: 44px;
+}
+
+QPushButton#floatingIconButton:hover {
+    background-color: #1F1F1F;
+}
+
+QPushButton#floatingIconButton:pressed {
+    background-color: #2A2A2A;
+}
+
+QPushButton#floatingIconButton:focus {
+    border: 2px solid #F4F2EE;
 }
 
 QMenu {
@@ -248,6 +314,7 @@ QListWidget#historyList {
     border: 1px solid #444444;
     border-radius: 8px;
     padding: 6px;
+    outline: 0;
     font-family: "Consolas", monospace;
     font-size: 13px;
 }
@@ -255,12 +322,18 @@ QListWidget#historyList {
 QListWidget#historyList::item {
     padding: 8px 10px;
     border-radius: 6px;
+    border-left: 3px solid transparent;
     border-bottom: 1px solid #1F1F1F;
 }
 
+QListWidget#historyList::item:hover {
+    background-color: #111111;
+}
+
 QListWidget#historyList::item:selected {
-    background-color: #FFFFFF;
-    color: #000000;
+    background-color: #1A1A1A;
+    color: #FFFFFF;
+    border-left: 3px solid #FFFFFF;
 }
 
 QFrame#statCard {

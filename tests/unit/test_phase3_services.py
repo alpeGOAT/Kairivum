@@ -14,6 +14,7 @@ from kairivum.infrastructure.settings import (
     RectTuple,
     SettingsService,
     clamp_position_to_screens,
+    snap_position_to_screen_edges,
 )
 
 
@@ -60,6 +61,16 @@ def test_clamp_position_keeps_visible_and_relocates_after_monitor_removal() -> N
     assert clamp_position_to_screens(-500, -300, 220, 108, [primary]) == (0, 0)
 
 
+def test_snap_position_to_screen_edges_snaps_near_edges_and_preserves_middle() -> None:
+    primary = RectTuple(0, 0, 1920, 1080)
+    # Near top-left corner snaps cleanly to (16, 16)
+    assert snap_position_to_screen_edges(8, 22, 360, 96, [primary]) == (16, 16)
+    # Near bottom-right corner snaps cleanly to (1920-360-16, 1080-96-16)
+    assert snap_position_to_screen_edges(1550, 970, 360, 96, [primary]) == (1544, 968)
+    # Far from edges stays untouched
+    assert snap_position_to_screen_edges(600, 400, 360, 96, [primary]) == (600, 400)
+
+
 def test_settings_service_persists_widget_position_in_isolated_file(tmp_path) -> None:
     ini_path = str(tmp_path / "kairivum-test.ini")
     s1 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
@@ -69,6 +80,26 @@ def test_settings_service_persists_widget_position_in_isolated_file(tmp_path) ->
 
     s2 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
     assert s2.load_widget_position() == QPoint(640, 420)
+
+
+def test_settings_service_persists_last_valid_duration_and_ignores_invalid(tmp_path) -> None:
+    ini_path = str(tmp_path / "duration-test.ini")
+    raw_qsettings = QSettings(ini_path, QSettings.Format.IniFormat)
+    s1 = SettingsService(raw_qsettings)
+    assert s1.load_last_duration() == "25:00"
+
+    s1.save_last_duration("  45:00  ")
+    s1.save_last_duration("not-a-duration")
+    s1.save_last_duration("")
+
+    s2 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
+    assert s2.load_last_duration() == "45:00"
+
+    # Corrupted stored value falls back cleanly to default
+    raw_qsettings.setValue(SettingsService.KEY_LAST_DURATION, "999:99:99")
+    raw_qsettings.sync()
+    s3 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
+    assert s3.load_last_duration() == "25:00"
 
 
 def test_notifications_fire_once_on_completion_and_never_on_stop_or_reset(fake_clock) -> None:

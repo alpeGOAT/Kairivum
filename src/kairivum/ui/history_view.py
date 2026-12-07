@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from kairivum.domain.formatting import format_remaining
 from kairivum.infrastructure.database import StorageError
 from kairivum.infrastructure.session_repository import SessionRecord, SessionRepository
+from kairivum.ui.window_chrome import apply_dark_title_bar
 
 
 class HistoryView(QWidget):
@@ -141,6 +142,7 @@ class HistoryView(QWidget):
         dialog.setWindowTitle("Clear All History")
         dialog.setModal(True)
         dialog.setMinimumWidth(300)
+        apply_dark_title_bar(dialog)
 
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(24, 22, 24, 20)

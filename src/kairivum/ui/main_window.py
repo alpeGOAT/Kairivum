@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QMouseEvent, QResizeEvent
+from PySide6.QtCore import QByteArray, QSize, Qt
+from PySide6.QtGui import QIcon, QMouseEvent, QPainter, QPixmap, QResizeEvent, QShowEvent
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -25,9 +26,37 @@ from kairivum.domain.formatting import format_remaining, parse_duration_text
 from kairivum.domain.models import TimerSnapshot, TimerState
 from kairivum.infrastructure.resources import find_optional_asset
 from kairivum.infrastructure.session_repository import SessionRepository
+from kairivum.infrastructure.settings import DEFAULT_DURATION_TEXT, SettingsService
 from kairivum.ui.background_fx import InteractiveBackground
 from kairivum.ui.history_view import HistoryView
 from kairivum.ui.statistics_view import StatisticsView
+from kairivum.ui.window_chrome import apply_dark_title_bar
+
+
+_ICON_PIP = (
+    '<rect x="3" y="4" width="18" height="15" rx="2.5"/>'
+    '<rect x="11.5" y="11" width="7.5" height="5.5" rx="1.2" fill="currentColor" stroke="none"/>'
+)
+
+
+def _pip_icon(color: str, size: int = 18) -> QIcon:
+    """Render a crisp 1x/2x HiDPI monochrome picture-in-picture icon."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+        f"{_ICON_PIP.replace('currentColor', color)}</svg>"
+    )
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    icon = QIcon()
+    for scale in (1, 2):
+        pixmap = QPixmap(size * scale, size * scale)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        pixmap.setDevicePixelRatio(scale)
+        icon.addPixmap(pixmap)
+    return icon
 
 
 class _ClickableBrandSvg(QSvgWidget):
@@ -73,6 +102,7 @@ class MainWindow(QMainWindow):
         *,
         repository: SessionRepository | None = None,
         statistics: StatisticsService | None = None,
+        settings: SettingsService | None = None,
         on_toggle_widget: Callable[[], None] | None = None,
         on_quit: Callable[[], None] | None = None,
         on_button_sound: Callable[..., object] | None = None,
@@ -81,12 +111,13 @@ class MainWindow(QMainWindow):
     ) -> None:
         super().__init__()
         self._controller = controller
+        self._settings = settings
         self._on_button_sound = on_button_sound
         self._hide_to_tray_on_close = hide_to_tray_on_close
         self._allow_close = False
 
         self.setWindowTitle("Kairivum")
-        self.setMinimumSize(480, 440)
+        self.setMinimumSize(480, 500)
 
         icon_path = find_optional_asset("branding", "kairivum.ico")
         if icon_path is not None:
@@ -117,7 +148,15 @@ class MainWindow(QMainWindow):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(16)
 
-        # Approved Concept 01 (Ascent) horizontal lockup with text fallback if missing
+        # Approved Concept 01 (Ascent) horizontal lockup centered in header,
+        # with a minimal PiP icon on the right (balanced by a 36 px left spacer).
+        header_row = QHBoxLayout()
+        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setSpacing(0)
+        if on_toggle_widget is not None:
+            header_row.addSpacing(36)
+        header_row.addStretch(1)
+
         lockup_path = find_optional_asset(
             "branding", "kairivum-lockup-horizontal-white-transparent.svg"
         )
@@ -132,7 +171,7 @@ class MainWindow(QMainWindow):
             brand_widget.setFixedSize(210, 72)
             brand_widget.setAccessibleName("Kairivum — click to reset timer")
             self.brand_svg_widget = brand_widget
-            outer.addWidget(brand_widget, alignment=Qt.AlignmentFlag.AlignCenter)
+            header_row.addWidget(brand_widget, alignment=Qt.AlignmentFlag.AlignCenter)
         else:
             wordmark = _ClickableWordmark(
                 "KAIRIVUM", self._controller.reset, content_container
@@ -141,7 +180,30 @@ class MainWindow(QMainWindow):
             wordmark.setAlignment(Qt.AlignmentFlag.AlignCenter)
             wordmark.setAccessibleName("Kairivum — click to reset timer")
             self.wordmark_label = wordmark
-            outer.addWidget(wordmark)
+            header_row.addWidget(wordmark, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        header_row.addStretch(1)
+
+        self._icon_pip_idle = _pip_icon("#777777", 18)
+        self._icon_pip_active = _pip_icon("#FFFFFF", 18)
+        self.widget_toggle_button: QPushButton | None = None
+        if on_toggle_widget is not None:
+            self.widget_toggle_button = QPushButton(content_container)
+            self.widget_toggle_button.setObjectName("headerIconButton")
+            self.widget_toggle_button.setIcon(self._icon_pip_idle)
+            self.widget_toggle_button.setIconSize(QSize(18, 18))
+            self.widget_toggle_button.setFixedSize(36, 36)
+            self.widget_toggle_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.widget_toggle_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.widget_toggle_button.setToolTip("Show Floating Widget")
+            self.widget_toggle_button.setAccessibleName("Toggle floating timer widget")
+            self.widget_toggle_button.clicked.connect(on_toggle_widget)
+            header_row.addWidget(
+                self.widget_toggle_button,
+                alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            )
+
+        outer.addLayout(header_row)
 
         self.tabs = QTabWidget(content_container)
         self.tabs.setObjectName("mainTabs")
@@ -152,8 +214,9 @@ class MainWindow(QMainWindow):
         timer_tab = QWidget(self.tabs)
         timer_tab.setObjectName("fxTransparent")
         root = QVBoxLayout(timer_tab)
-        root.setContentsMargins(0, 18, 0, 0)
+        root.setContentsMargins(0, 12, 0, 0)
         root.setSpacing(12)
+        root.addStretch(1)
 
         self.countdown_label = QLabel("00:00", timer_tab)
         self.countdown_label.setObjectName("countdownLabel")
@@ -161,33 +224,64 @@ class MainWindow(QMainWindow):
         self.countdown_label.setAccessibleName("Remaining countdown time")
         root.addWidget(self.countdown_label)
 
-        duration_label = QLabel("Duration (MM:SS, HH:MM:SS, or minutes)", timer_tab)
-        duration_label.setObjectName("fieldLabel")
-        root.addWidget(duration_label)
+        inputs_group = QWidget(timer_tab)
+        inputs_group.setObjectName("fxTransparent")
+        inputs_group.setFixedWidth(360)
 
-        self.duration_input = QLineEdit(timer_tab)
+        inputs_row = QHBoxLayout(inputs_group)
+        inputs_row.setContentsMargins(0, 0, 0, 0)
+        inputs_row.setSpacing(10)
+
+        duration_col = QVBoxLayout()
+        duration_col.setContentsMargins(0, 0, 0, 0)
+        duration_col.setSpacing(4)
+
+        duration_label = QLabel("Duration", inputs_group)
+        duration_label.setObjectName("fieldLabel")
+        duration_col.addWidget(duration_label)
+
+        initial_duration = (
+            self._settings.load_last_duration()
+            if self._settings is not None
+            else DEFAULT_DURATION_TEXT
+        )
+        self.duration_input = QLineEdit(inputs_group)
         self.duration_input.setObjectName("durationInput")
-        self.duration_input.setPlaceholderText("e.g. 25:00, 1:30:00, or 25")
-        self.duration_input.setText("25:00")
+        self.duration_input.setPlaceholderText("25:00")
+        self.duration_input.setToolTip("MM:SS, HH:MM:SS, or minutes (e.g. 25:00, 1:30:00, 25)")
+        self.duration_input.setText(initial_duration)
+        self.duration_input.setFixedWidth(120)
         self.duration_input.setAccessibleName("Countdown duration")
         self.duration_input.returnPressed.connect(self._on_duration_committed)
-        root.addWidget(self.duration_input)
+        duration_col.addWidget(self.duration_input)
+        inputs_row.addLayout(duration_col)
 
-        task_label = QLabel("Task name (optional)", timer_tab)
+        task_col = QVBoxLayout()
+        task_col.setContentsMargins(0, 0, 0, 0)
+        task_col.setSpacing(4)
+
+        task_label = QLabel("Task", inputs_group)
         task_label.setObjectName("fieldLabel")
-        root.addWidget(task_label)
+        task_col.addWidget(task_label)
 
-        self.task_input = QLineEdit(timer_tab)
+        self.task_input = QLineEdit(inputs_group)
         self.task_input.setObjectName("taskInput")
-        self.task_input.setPlaceholderText("Optional session label")
+        self.task_input.setPlaceholderText("Optional")
         self.task_input.setAccessibleName("Optional task name")
         self.task_input.returnPressed.connect(lambda: self.primary_button.setFocus())
-        root.addWidget(self.task_input)
+        task_col.addWidget(self.task_input)
+        inputs_row.addLayout(task_col, stretch=1)
 
-        # Primary Start/Stop toggle + compact fast-forward button while active
+        root.addWidget(inputs_group, alignment=Qt.AlignmentFlag.AlignHCenter)
+        root.addSpacing(4)
+
+        # Primary Start/Stop toggle + compact fast-forward button while active.
+        # Mirror finish_button's footprint (46 px + 8 px gap) on the left so
+        # Start/Stop stays dead-center and never shifts horizontally.
         controls_row = QHBoxLayout()
         controls_row.setSpacing(8)
         controls_row.addStretch(1)
+        controls_row.addSpacing(54)
 
         self.primary_button = QPushButton("Start", timer_tab)
         self.primary_button.setObjectName("primaryControlButton")
@@ -199,28 +293,22 @@ class MainWindow(QMainWindow):
         self.finish_button.setObjectName("iconControlButton")
         self.finish_button.setToolTip("Skip to end and complete session")
         self.finish_button.setAccessibleName("Skip to end of countdown")
+        finish_policy = self.finish_button.sizePolicy()
+        finish_policy.setRetainSizeWhenHidden(True)
+        self.finish_button.setSizePolicy(finish_policy)
         self.finish_button.clicked.connect(self._controller.finish_now)
         controls_row.addWidget(self.finish_button)
 
         controls_row.addStretch(1)
         root.addLayout(controls_row)
 
-        self.widget_toggle_button: QPushButton | None = None
         self.quit_button: QPushButton | None = None
-        if on_toggle_widget is not None or on_quit is not None:
-            utility_row = QHBoxLayout()
-            utility_row.setSpacing(8)
-            if on_toggle_widget is not None:
-                self.widget_toggle_button = QPushButton("Show Floating Widget", timer_tab)
-                self.widget_toggle_button.setAccessibleName("Toggle floating timer widget")
-                self.widget_toggle_button.clicked.connect(on_toggle_widget)
-                utility_row.addWidget(self.widget_toggle_button)
-            if on_quit is not None:
-                self.quit_button = QPushButton("Quit", timer_tab)
-                self.quit_button.setAccessibleName("Quit Kairivum")
-                self.quit_button.clicked.connect(on_quit)
-                utility_row.addWidget(self.quit_button)
-            root.addLayout(utility_row)
+        if on_quit is not None:
+            self.quit_button = QPushButton("Quit", timer_tab)
+            self.quit_button.setObjectName("secondaryControlButton")
+            self.quit_button.setAccessibleName("Quit Kairivum")
+            self.quit_button.clicked.connect(on_quit)
+            root.addWidget(self.quit_button, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.status_label = QLabel("", timer_tab)
         self.status_label.setObjectName("statusLabel")
@@ -229,7 +317,7 @@ class MainWindow(QMainWindow):
         self.status_label.setAccessibleName("Timer status")
         root.addWidget(self.status_label)
 
-        root.addStretch(1)
+        root.addStretch(2)
 
         # Deterministic keyboard tab order across Timer controls
         QWidget.setTabOrder(self.duration_input, self.task_input)
@@ -287,6 +375,10 @@ class MainWindow(QMainWindow):
                 int(round(72 * logo_scale)),
             )
 
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        apply_dark_title_bar(self)
+
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._update_responsive_scale()
@@ -314,10 +406,13 @@ class MainWindow(QMainWindow):
     def _on_start_clicked(self) -> None:
         if self._controller.snapshot.state in (TimerState.RUNNING, TimerState.PAUSED):
             return
-        self._controller.start_from_text(
-            self.duration_input.text(),
+        text = self.duration_input.text()
+        if self._controller.start_from_text(
+            text,
             task_name=self.task_input.text(),
-        )
+        ):
+            if self._settings is not None:
+                self._settings.save_last_duration(text)
 
     def _play_button_sound(self, *, is_start: bool) -> None:
         if self._on_button_sound is not None:
@@ -335,10 +430,13 @@ class MainWindow(QMainWindow):
             self._controller.resume()
             self._play_button_sound(is_start=True)
         else:
+            text = self.duration_input.text()
             if self._controller.start_from_text(
-                self.duration_input.text(),
+                text,
                 task_name=self.task_input.text(),
             ):
+                if self._settings is not None:
+                    self._settings.save_last_duration(text)
                 self._play_button_sound(is_start=True)
 
     def _on_history_mutated(self) -> None:
@@ -392,9 +490,15 @@ class MainWindow(QMainWindow):
 
     def set_widget_visible(self, visible: bool) -> None:
         if self.widget_toggle_button is not None:
-            self.widget_toggle_button.setText(
+            self.widget_toggle_button.setIcon(
+                self._icon_pip_active if visible else self._icon_pip_idle
+            )
+            self.widget_toggle_button.setToolTip(
                 "Hide Floating Widget" if visible else "Show Floating Widget"
             )
+            self.widget_toggle_button.setProperty("active", visible)
+            self.widget_toggle_button.style().unpolish(self.widget_toggle_button)
+            self.widget_toggle_button.style().polish(self.widget_toggle_button)
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
         if self._hide_to_tray_on_close and not self._allow_close:

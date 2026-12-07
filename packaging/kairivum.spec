@@ -47,6 +47,7 @@ a = Analysis(
         "PySide6.QtSvg",
         "PySide6.QtSvgWidgets",
         "PySide6.QtMultimedia",
+        "PySide6.QtNetwork",
     ],
     hookspath=[],
     hooksconfig={},

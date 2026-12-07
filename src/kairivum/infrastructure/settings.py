@@ -7,6 +7,10 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QPoint, QRect, QSettings, QSize
 
+from kairivum.domain.formatting import parse_duration_text
+
+DEFAULT_DURATION_TEXT = "25:00"
+
 
 @dataclass(frozen=True)
 class RectTuple:
@@ -64,6 +68,53 @@ def clamp_position_to_screens(
     return (clamped_x, clamped_y)
 
 
+def snap_position_to_screen_edges(
+    x: int,
+    y: int,
+    widget_width: int,
+    widget_height: int,
+    available_screens: Sequence[RectTuple],
+    *,
+    snap_distance: int = 24,
+    margin: int = 16,
+) -> tuple[int, int]:
+    """Clamp to screen bounds and snap neatly to edges/corners within ``snap_distance``."""
+    cx, cy = clamp_position_to_screens(x, y, widget_width, widget_height, available_screens)
+    if not available_screens:
+        return (cx, cy)
+
+    w = max(1, widget_width)
+    h = max(1, widget_height)
+
+    target_screen = available_screens[0]
+    best_overlap = 0
+    for screen in available_screens:
+        overlap_w = max(0, min(cx + w, screen.right) - max(cx, screen.x))
+        overlap_h = max(0, min(cy + h, screen.bottom) - max(cy, screen.y))
+        overlap_area = overlap_w * overlap_h
+        if overlap_area > best_overlap:
+            best_overlap = overlap_area
+            target_screen = screen
+
+    left_target = target_screen.x + margin
+    right_target = target_screen.right - w - margin
+    if right_target >= left_target:
+        if cx <= left_target + snap_distance:
+            cx = left_target
+        elif cx >= right_target - snap_distance:
+            cx = right_target
+
+    top_target = target_screen.y + margin
+    bottom_target = target_screen.bottom - h - margin
+    if bottom_target >= top_target:
+        if cy <= top_target + snap_distance:
+            cy = top_target
+        elif cy >= bottom_target - snap_distance:
+            cy = bottom_target
+
+    return (cx, cy)
+
+
 def default_widget_position(
     widget_size: QSize,
     available_screens: Sequence[RectTuple],
@@ -89,6 +140,7 @@ class SettingsService:
 
     KEY_WIDGET_X = "floating_widget/pos_x"
     KEY_WIDGET_Y = "floating_widget/pos_y"
+    KEY_LAST_DURATION = "timer/last_duration"
 
     def __init__(self, settings: QSettings | None = None) -> None:
         self._settings = (
@@ -111,3 +163,25 @@ class SettingsService:
             return QPoint(int(raw_x), int(raw_y))
         except (TypeError, ValueError):
             return None
+
+    def save_last_duration(self, duration_text: str) -> None:
+        """Persist the last valid user-started countdown duration string."""
+        cleaned = duration_text.strip()
+        try:
+            parse_duration_text(cleaned)
+        except ValueError:
+            return
+        self._settings.setValue(self.KEY_LAST_DURATION, cleaned)
+        self._settings.sync()
+
+    def load_last_duration(self, default: str = DEFAULT_DURATION_TEXT) -> str:
+        """Load the last valid countdown duration string, or ``default`` if unset/invalid."""
+        raw = self._settings.value(self.KEY_LAST_DURATION)
+        if not isinstance(raw, str):
+            return default
+        cleaned = raw.strip()
+        try:
+            parse_duration_text(cleaned)
+        except ValueError:
+            return default
+        return cleaned

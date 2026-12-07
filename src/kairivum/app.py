@@ -22,6 +22,7 @@ from kairivum.infrastructure.power import AutoPauseOnSuspendPolicy, WindowsPower
 from kairivum.infrastructure.resources import load_stylesheet
 from kairivum.infrastructure.session_repository import SessionRepository
 from kairivum.infrastructure.settings import SettingsService
+from kairivum.infrastructure.single_instance import SingleInstanceGuard
 from kairivum.ui.floating_widget import FloatingWidget
 from kairivum.ui.main_window import MainWindow
 from kairivum.ui.tray import SystemTrayManager
@@ -46,9 +47,13 @@ class KairivumRuntime:
     power_policy: AutoPauseOnSuspendPolicy
     power_filter: WindowsPowerEventFilter
     refresh_timer: QTimer
+    single_instance: SingleInstanceGuard | None = None
 
     def show_main_window(self) -> None:
-        self.main_window.showNormal()
+        self.main_window.setWindowState(
+            self.main_window.windowState() & ~Qt.WindowState.WindowMinimized
+        )
+        self.main_window.show()
         self.main_window.raise_()
         self.main_window.activateWindow()
 
@@ -72,6 +77,8 @@ class KairivumRuntime:
         self.tray.cleanup()
         self.main_window.allow_close()
         self.main_window.close()
+        if self.single_instance is not None:
+            self.single_instance.close()
         try:
             self.repository.close()
         except Exception:
@@ -89,6 +96,7 @@ def create_runtime(
     notifier: DesktopNotifier | None = None,
     tray_available_override: bool | None = None,
     confirm_clear_history: Callable[[int], bool] | None = None,
+    single_instance: SingleInstanceGuard | None = None,
 ) -> KairivumRuntime:
     """Build the full Kairivum desktop runtime with injectable dependencies."""
     qt_args = list(argv) if argv is not None else sys.argv
@@ -139,6 +147,7 @@ def create_runtime(
         controller=controller,
         repository=resolved_repository,
         statistics=resolved_statistics,
+        settings=resolved_settings,
         on_toggle_widget=_toggle_widget,
         on_quit=_quit,
         on_button_sound=resolved_audio.play_button_click,
@@ -151,6 +160,7 @@ def create_runtime(
         settings=resolved_settings,
         on_return_to_main=_show_main,
         on_visibility_changed=_on_widget_visibility,
+        on_button_sound=resolved_audio.play_button_click,
     )
 
     def _persist_terminal_event(event: TerminalEvent) -> None:
@@ -199,8 +209,11 @@ def create_runtime(
         power_policy=power_policy,
         power_filter=power_filter,
         refresh_timer=refresh_timer,
+        single_instance=single_instance,
     )
     runtime_ref.append(runtime)
+    if single_instance is not None:
+        single_instance.set_activate_callback(runtime.show_main_window)
     app.setProperty("_kairivum_runtime", runtime)
     return runtime
 
@@ -266,11 +279,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if "--smoke-test" in args:
         return _run_smoke_test()
 
-    runtime = create_runtime(args)
+    qt_args = [sys.argv[0], *args] if sys.argv else args
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        app = QApplication(qt_args)
+
+    guard = SingleInstanceGuard()
+    if not guard.try_acquire():
+        return 0
+
+    runtime = create_runtime(qt_args, single_instance=guard)
     if runtime.tray.is_available:
         runtime.tray.show()
-    runtime.main_window.show()
-    runtime.main_window.setWindowState(
-        runtime.main_window.windowState() & ~Qt.WindowState.WindowMinimized
-    )
+    runtime.show_main_window()
     return runtime.app.exec()

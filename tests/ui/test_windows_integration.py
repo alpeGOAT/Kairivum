@@ -6,9 +6,12 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt
 from PySide6.QtGui import QMouseEvent
 
 from kairivum.app import create_runtime
+from kairivum.application.controller import ApplicationController
 from kairivum.domain.models import TimerState
 from kairivum.infrastructure.session_repository import SessionRepository
 from kairivum.infrastructure.settings import SettingsService
+from kairivum.infrastructure.single_instance import SingleInstanceGuard
+from kairivum.ui.main_window import MainWindow
 from kairivum.ui.tray import build_tray_icon
 
 
@@ -141,7 +144,6 @@ def test_main_window_and_floating_widget_share_countdown_and_drag_persists(
         runtime.main_window.allow_close()
         runtime.main_window.close()
         repo.close()
-        repo.close()
 
 
 def test_close_to_tray_hides_main_window_without_stopping_timer(
@@ -186,3 +188,80 @@ def test_close_to_tray_hides_main_window_without_stopping_timer(
         runtime.main_window.allow_close()
         runtime.main_window.close()
         repo.close()
+
+
+def test_main_window_remembers_last_started_duration_across_restarts(
+    qapp, fake_clock, tmp_path
+) -> None:
+    ini_path = str(tmp_path / "last-duration.ini")
+    settings1 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
+    w1 = MainWindow(controller=ApplicationController(clock=fake_clock), settings=settings1)
+    try:
+        assert w1.duration_input.text() == "25:00"
+        w1.duration_input.setText("50:00")
+        w1.primary_button.click()
+    finally:
+        w1.allow_close()
+        w1.close()
+
+    settings2 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
+    w2 = MainWindow(controller=ApplicationController(clock=fake_clock), settings=settings2)
+    try:
+        assert w2.duration_input.text() == "50:00"
+        # Invalid attempt does not overwrite remembered duration
+        w2.duration_input.setText("invalid")
+        w2.primary_button.click()
+    finally:
+        w2.allow_close()
+        w2.close()
+
+    settings3 = SettingsService(QSettings(ini_path, QSettings.Format.IniFormat))
+    assert settings3.load_last_duration() == "50:00"
+
+
+def test_single_instance_guard_wakes_hidden_tray_window_and_blocks_duplicate(
+    qapp, fake_clock, tmp_path
+) -> None:
+    import uuid
+
+    pipe_name = f"KairivumTest-{uuid.uuid4().hex[:12]}"
+    primary_guard = SingleInstanceGuard(server_name=pipe_name)
+    assert primary_guard.try_acquire() is True
+
+    settings = SettingsService(QSettings(str(tmp_path / "si.ini"), QSettings.Format.IniFormat))
+    repo = SessionRepository(tmp_path / "si.db")
+    runtime = create_runtime(
+        [],
+        clock=fake_clock,
+        repository=repo,
+        settings=settings,
+        audio_player=SilentAudio(),
+        notifier=RecordingNotifier(),
+        tray_available_override=True,
+        single_instance=primary_guard,
+    )
+
+    try:
+        runtime.main_window.show()
+        runtime.main_window.close()  # hides to tray
+        assert not runtime.main_window.isVisible()
+
+        second_guard = SingleInstanceGuard(server_name=pipe_name)
+        assert second_guard.try_acquire() is False
+        qapp.processEvents()
+        assert runtime.main_window.isVisible()
+    finally:
+        runtime.refresh_timer.stop()
+        runtime.app.removeNativeEventFilter(runtime.power_filter)
+        runtime.floating_widget.close()
+        runtime.tray.cleanup()
+        runtime.main_window.allow_close()
+        runtime.main_window.close()
+        primary_guard.close()
+        repo.close()
+
+    reopened_guard = SingleInstanceGuard(server_name=pipe_name)
+    try:
+        assert reopened_guard.try_acquire() is True
+    finally:
+        reopened_guard.close()
