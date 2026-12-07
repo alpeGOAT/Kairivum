@@ -165,7 +165,6 @@ def create_runtime(
     )
 
     def _persist_terminal_event(event: TerminalEvent) -> None:
-        # Confirmed owner rule: only naturally completed sessions are saved to history.
         if event.outcome is not SessionOutcome.COMPLETED:
             return
         try:
