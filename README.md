@@ -1,4 +1,9 @@
-# Kairivum
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/kairivum-logo-white.svg">
+    <img src="docs/branding/kairivum-logo-black.svg" alt="Kairivum" width="360">
+  </picture>
+</h1>
 
 A minimalist countdown timer for Windows. Black and white, offline, and quiet: set a duration, name the task if you like, and let it run, in the main window or in a small always-on-top pill.
 
@@ -18,6 +23,12 @@ A minimalist countdown timer for Windows. Black and white, offline, and quiet: s
 - **Gentle feedback.** A soft tick on start and stop, a single chime on completion, and a Windows notification.
 - **Sleep-aware.** An active countdown pauses automatically when Windows sleeps, so suspended time is never counted.
 - **Private by design.** No account, no network access, no telemetry.
+
+## Download
+
+Get `Kairivum-<version>-windows-x64.zip` from the [latest release](https://github.com/alpeGOAT/Kairivum/releases/latest), unzip it anywhere, and run `Kairivum.exe`. Keep the `_internal` folder next to it. No installation or Python is needed.
+
+The executable is not code-signed, so Windows SmartScreen may warn on first launch. Choose **More info → Run anyway**.
 
 ## Requirements
 

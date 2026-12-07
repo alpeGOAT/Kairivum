@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kairivum"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Minimalist Windows desktop countdown timer."
 readme = "README.md"
 license = "MIT"
